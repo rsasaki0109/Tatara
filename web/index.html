@@ -2,7 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1b1c1f" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Tatara</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 28 10v12L16 29 4 22V10z' fill='%23ff7a3d'/%3E%3C/svg%3E" />
   </head>
@@ -63,10 +67,13 @@
       <aside class="sidebar">
         <div class="collaboration" id="collaboration" hidden></div>
         <nav class="tabs">
+          <button data-tab="scene" class="narrow-only">Scene</button>
           <button data-tab="properties" class="active">Properties</button>
           <button data-tab="history">History</button>
           <button data-tab="agent">Agent</button>
+          <button id="sheet-toggle" class="sheet-toggle" aria-label="Show or hide the panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </nav>
+        <section class="tab-panel" data-panel="scene" id="scene-panel"></section>
         <section class="tab-panel active" data-panel="properties" id="properties"></section>
         <section class="tab-panel" data-panel="history" id="history"></section>
         <section class="tab-panel" data-panel="agent" id="agent">
