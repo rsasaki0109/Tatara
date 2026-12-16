@@ -7,7 +7,7 @@
 <p align="center"><b>An AI-native 3D editor, built with Rust.</b><br>
 Create in your browser. Give your agent the same tools. Keep every edit inspectable and undoable.</p>
 
-<p align="center"><a href="https://rsasaki0109.github.io/Tatara/"><b>▶ Try it in your browser</b></a> — no install; the Rust core runs as WebAssembly. Works on phones too: drag to orbit, pinch to zoom, long-press to pick a face.</p>
+<p align="center"><a href="https://rsasaki0109.github.io/Tatara/"><b>▶ Try it in your browser</b></a> — no install; the Rust core runs as WebAssembly. Works on phones too: drag to orbit, pinch to zoom, long-press to pick a face. Add it to your home screen to run it full-screen and offline.</p>
 
 <table>
   <tr>
