@@ -442,7 +442,8 @@ export class Viewport {
     this.setOrbit({ azimuth: 35, elevation: 22, distance: 6.5, target: [0, 0.5, 0] })
 
     this.gizmo = new TransformControls(cam, r.domElement)
-    this.gizmo.setSize(0.85)
+    // Fingers need bigger handles than a mouse pointer.
+    this.gizmo.setSize(matchMedia('(pointer: coarse)').matches ? 1.1 : 0.85)
     this.pivot = new THREE.Object3D()
     scene.add(this.pivot)
     // Inverse kinematics: a handle at the chosen bone's tip; dragging it
@@ -493,36 +494,95 @@ export class Viewport {
     this.brushRing.visible = false
     scene.add(this.brushRing)
     // Capture phase, so a stroke can switch orbiting off before OrbitControls sees the press.
+    // Touch: one finger on the object sculpts, one finger elsewhere orbits,
+    // and a second finger cancels the stroke so the pair can pinch and pan.
+    const touches = new Set()
+    const ONE_FINGER = this.controls.touches.ONE
     r.domElement.addEventListener(
       'pointerdown',
       (e) => {
-        if (e.button === 0 && this.sculptDown(e.clientX, e.clientY, e)) r.domElement.setPointerCapture(e.pointerId)
+        const touch = e.pointerType === 'touch'
+        if (touch) {
+          touches.add(e.pointerId)
+          if (touches.size > 1) {
+            this.cancelStroke()
+            return
+          }
+          this.controls.touches.ONE = ONE_FINGER
+        }
+        if (e.button === 0 && this.sculptDown(e.clientX, e.clientY, e)) {
+          r.domElement.setPointerCapture(e.pointerId)
+          // Keep the controls listening so a second finger can still pinch.
+          if (touch) {
+            this.controls.enabled = true
+            this.controls.touches.ONE = -1
+          }
+        }
       },
       { capture: true },
     )
-    r.domElement.addEventListener('pointermove', (e) => this.sculptMove(e.clientX, e.clientY))
+    r.domElement.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' && touches.size > 1) return
+      this.sculptMove(e.clientX, e.clientY)
+    })
     r.domElement.addEventListener('pointerleave', () => !this.stroke && (this.brushRing.visible = false))
-    window.addEventListener('pointerup', () => this.sculptUp())
+    const lift = (e) => {
+      touches.delete(e.pointerId)
+      this.sculptUp()
+      if (e.pointerType === 'touch' && !this.stroke) this.brushRing.visible = false
+    }
+    window.addEventListener('pointerup', lift)
+    window.addEventListener('pointercancel', (e) => {
+      touches.delete(e.pointerId)
+      this.cancelStroke()
+    })
     let down = null
+    // A long press on a touch screen stands in for Alt+click (pick one face)
+    // and, in edit mode, for Shift+click (add to the selection).
+    let hold = null
+    const LONG_PRESS = 450
     r.domElement.addEventListener('pointerdown', (e) => {
+      clearTimeout(hold)
       // A detached gizmo can keep a stale hovered axis.
-      down = this.gizmo.object && this.gizmo.axis ? null : { x: e.clientX, y: e.clientY }
+      down = this.gizmo.object && this.gizmo.axis ? null : { x: e.clientX, y: e.clientY, last: { x: e.clientX, y: e.clientY } }
+      if (!down || e.pointerType !== 'touch' || touches.size > 1) return
+      const press = down
+      hold = setTimeout(() => {
+        if (down !== press || this.sculpt.active || this.gizmo.dragging) return
+        if (Math.hypot(press.last.x - press.x, press.last.y - press.y) > 8) return
+        down = null
+        navigator.vibrate?.(12)
+        this.pickAt(press.x, press.y, { altKey: true, shiftKey: true })
+      }, LONG_PRESS)
+    })
+    r.domElement.addEventListener('pointermove', (e) => {
+      if (down) down.last = { x: e.clientX, y: e.clientY }
     })
     r.domElement.addEventListener('pointerup', (e) => {
+      clearTimeout(hold)
       if (!down || e.button !== 0) return
       const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y)
       down = null
-      if (moved > 4 || this.sculpt.active) return
-      if (this.edit.active && this.selected != null) {
-        this.onPick({ component: this.pickComponent(e.clientX, e.clientY, this.edit.mode) }, e)
-        return
-      }
-      const hit = this.pick(e.clientX, e.clientY)
-      this.onPick(hit, e)
+      if (moved > (e.pointerType === 'touch' ? 10 : 4) || this.sculpt.active) return
+      this.pickAt(e.clientX, e.clientY, e)
     })
+    r.domElement.addEventListener('pointercancel', () => {
+      clearTimeout(hold)
+      down = null
+    })
+    r.domElement.addEventListener('contextmenu', (e) => e.pointerType !== 'mouse' && e.preventDefault())
 
     new ResizeObserver(() => this.resize()).observe(el)
     this.resize()
+  }
+
+  /** Select what lies under a screen point, as a click there would. */
+  pickAt(clientX, clientY, e) {
+    if (this.edit.active && this.selected != null) {
+      this.onPick({ component: this.pickComponent(clientX, clientY, this.edit.mode) }, e)
+      return
+    }
+    this.onPick(this.pick(clientX, clientY), e)
   }
 
   resize() {
@@ -1552,6 +1612,18 @@ export class Viewport {
     if (detail && brush !== 'grab') cmd.detail = Math.round(detail * 1e5) / 1e5
     if (brush === 'grab') cmd.offset = r(st.offset)
     this.onSculpt(st.node.id, cmd)
+  }
+
+  /** Drop the stroke in progress without committing it. */
+  cancelStroke() {
+    const st = this.stroke
+    if (!st) return
+    this.stroke = null
+    this.controls.enabled = true
+    this.brushRing.material.color.set(0xffffff)
+    this.brushRing.visible = false
+    st.node.sculptPreview = false
+    this.setMesh(st.node, displayMesh(st.node.data))
   }
 
   flushStroke(st = this.stroke) {

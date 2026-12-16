@@ -7,7 +7,7 @@
 <p align="center"><b>An AI-native 3D editor, built with Rust.</b><br>
 Create in your browser. Give your agent the same tools. Keep every edit inspectable and undoable.</p>
 
-<p align="center"><a href="https://rsasaki0109.github.io/Tatara/"><b>▶ Try it in your browser</b></a> — no install; the Rust core runs as WebAssembly.</p>
+<p align="center"><a href="https://rsasaki0109.github.io/Tatara/"><b>▶ Try it in your browser</b></a> — no install; the Rust core runs as WebAssembly. Works on phones too: drag to orbit, pinch to zoom, long-press to pick a face.</p>
 
 <table>
   <tr>
@@ -273,7 +273,7 @@ The Rust process owns the scene. Set `TATARA_PROJECT=/path/to/workspace.db` to s
 
 ## What works today
 
-- **Workspace:** studio lighting with shadows, orbit and zoom, outliner, properties panel, transform gizmo, polygon wireframe, axis widget and a phone layout.
+- **Workspace:** studio lighting with shadows, orbit and zoom, outliner, properties panel, transform gizmo, polygon wireframe, axis widget and a phone layout (bottom-sheet panels, touch orbit/pinch, long-press face picking, one-finger sculpting).
 - **Geometry (Rust):** cube, plane, UV sphere, quad sphere (even quads for sculpting), cylinder or cone, torus, and hollow **vessels** revolved from a smoothed cross section.
 - **Modeling:** transform, glaze presets and PBR material, rename, duplicate, array, delete, per-face inset and extrusion, Catmull-Clark subdivision, a non-destructive **Solidify** shell with editable inward thickness, and connected vertex merging at the centre, first or last selected vertex.
 - **Sculpt mode:** draw, inflate, smooth, flatten and grab brushes with a smooth falloff and X mirror symmetry. Ctrl carves, Shift smooths and `[` `]` resize the brush. The stroke previews live while you drag and is committed as one `sculpt` command (one undo step), so agents sculpt with exactly the same operation. **Dynamic detail** (dynamic topology) splits the edges under the brush that are longer than the detail size, so a coarse ball grows fine faces exactly where you sculpt and stays light everywhere else. **Smooth shading** blends normals across edges, in the viewport, agent renders and glTF export alike.

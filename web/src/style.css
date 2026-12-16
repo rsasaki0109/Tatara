@@ -1296,13 +1296,41 @@ input[type='range'] {
   }
 }
 
+/* The Scene tab and the sheet toggle exist for narrow screens only. */
+.narrow-only,
+.sheet-toggle {
+  display: none;
+}
+
 @media (max-width: 1100px) {
   #app {
     grid-template-columns: 0 1fr 270px;
   }
 
+  /* The outliner lives in the Scene tab here (moved by main.js). */
   .outliner {
     display: none;
+  }
+
+  .tab-panel .outliner {
+    display: block;
+    border: 0;
+    margin: -10px;
+    overflow: visible;
+  }
+
+  .tabs button.narrow-only {
+    display: block;
+  }
+
+  .statusbar {
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  #status-hint {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .group button span,
@@ -1312,27 +1340,221 @@ input[type='range'] {
 }
 
 @media (max-width: 720px) {
+  /* Phones: one scrollable toolbar row, the viewport filling the screen, and
+     the side panel as a bottom sheet that opens from its tabs. */
   #app {
     grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr 300px 26px;
+    grid-template-rows: auto 1fr auto auto;
     grid-template-areas: 'top' 'view' 'side' 'status';
+    height: 100vh;
+    height: 100dvh;
   }
 
   .topbar {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
     height: auto;
-    padding: 8px;
+    padding: 6px 8px;
+    padding-top: max(6px, env(safe-area-inset-top));
+    padding-left: max(8px, env(safe-area-inset-left));
+    padding-right: max(8px, env(safe-area-inset-right));
     gap: 6px;
   }
 
-  .spacer,
-  #status-hint {
+  .topbar::-webkit-scrollbar {
     display: none;
+  }
+
+  .topbar > * {
+    flex: none;
+  }
+
+  .brand {
+    margin-right: 0;
+  }
+
+  .brand span,
+  .spacer,
+  #status-hint,
+  .view-label,
+  .mode-group button span,
+  .timeline .range {
+    display: none;
+  }
+
+  #demo-btn {
+    height: 34px;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+
+  .group button,
+  .view-toggles button {
+    height: 34px;
+    min-width: 34px;
+    justify-content: center;
+  }
+
+  .mode-bar {
+    top: 8px;
+    left: 8px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .mode-group button {
+    height: 34px;
+    padding: 0 9px;
+  }
+
+  .view-toggles {
+    top: 8px;
+    right: 8px;
+  }
+
+  .timeline {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    height: 42px;
+    gap: 6px;
+    padding: 0 6px;
+  }
+
+  .timeline button {
+    height: 30px;
+  }
+
+  #frame-input {
+    width: 40px;
+    height: 30px;
+  }
+
+  .ruler {
+    height: 30px;
+  }
+
+  .viewport .axes {
+    right: 6px;
+    transform: scale(0.8);
+    transform-origin: bottom right;
   }
 
   .sidebar {
     border-left: 0;
     border-top: 1px solid var(--line);
+    overflow: hidden;
+  }
+
+  .tabs {
+    align-items: center;
+    padding: 0 4px 0 6px;
+  }
+
+  .tabs button {
+    padding: 11px 9px 10px;
+  }
+
+  .sheet-toggle {
+    display: grid;
+    place-items: center;
+    margin-left: auto;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    background: none;
+    color: var(--muted);
+  }
+
+  .sheet-toggle svg {
+    width: 20px;
+    height: 20px;
+    transition: transform 0.2s;
+  }
+
+  .sheet-open .sheet-toggle svg {
+    transform: rotate(180deg);
+  }
+
+  #app:not(.sheet-open) .tabs button.active {
+    color: var(--muted);
+    border-bottom-color: transparent;
+  }
+
+  #app:not(.sheet-open) .tab-panel {
+    display: none;
+  }
+
+  .sheet-open .sidebar {
+    height: 46vh;
+    height: 46dvh;
+  }
+
+  .sheet-open .tab-panel.active {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .statusbar {
+    gap: 10px;
+    padding: 0 10px;
+    padding-bottom: env(safe-area-inset-bottom);
+    min-height: 24px;
+    white-space: nowrap;
+    overflow: hidden;
+    font-size: 11px;
+  }
+
+  /* Floating editors fit the narrow viewport. */
+  .uv-editor {
+    width: calc(100% - 20px);
+    top: 52px;
+  }
+
+  .node-editor {
+    bottom: 60px;
+    height: 60%;
+  }
+
+  .viewport .caption {
+    bottom: 60px;
+    width: max-content;
+    max-width: calc(100% - 16px);
+    white-space: normal;
+  }
+
+  .caption code {
+    display: none;
+  }
+
+  .terminal {
+    top: 96px;
+  }
+
+  /* iOS zooms into inputs with text under 16px. */
+  input[type='text'],
+  input[type='number'],
+  input:not([type]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+@media (pointer: coarse) {
+  button,
+  .chip,
+  input,
+  label {
+    touch-action: manipulation;
+  }
+
+  .viewport canvas {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
   }
 }
 

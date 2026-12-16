@@ -141,6 +141,10 @@ const app = {
   brush: { brush: 'draw', radius: 0.15, strength: 0.5, invert: false, symmetry: 'x', dynamic: false, detail: 0.25 },
 }
 
+// Touch screens have no Alt key: a long press picks a face instead.
+const TOUCH = matchMedia('(pointer: coarse)').matches
+const FACE_PICK = TOUCH ? 'Long-press' : 'Alt+click'
+
 const viewport = new Viewport($('viewport'), clock, animator, {
   capture,
   onPick: (hit, e) => {
@@ -619,12 +623,12 @@ const actions = {
   },
   extrude(distance = app.extrudeDistance) {
     const faces = targetFaces()
-    if (app.selected == null || !faces.length) return toast('Alt+click a face to extrude it')
+    if (app.selected == null || !faces.length) return toast(`${FACE_PICK} a face to extrude it`)
     return run(faces.map((face) => ({ op: 'extrude', id: app.selected, face: faces.length === 1 ? geometricFace(face) : face, distance })))
   },
   inset(fraction = app.insetFraction) {
     const faces = targetFaces()
-    if (app.selected == null || !faces.length) return toast('Alt+click a face to inset it')
+    if (app.selected == null || !faces.length) return toast(`${FACE_PICK} a face to inset it`)
     return run(faces.map((face) => ({ op: 'inset', id: app.selected, face: faces.length === 1 ? geometricFace(face) : face, fraction })))
   },
   bevel(width = app.bevelWidth) {
@@ -875,9 +879,34 @@ $('frame-btn').addEventListener('click', () => actions.frame())
 $('shading-btn').addEventListener('click', () => actions.rendered())
 $('final-btn').addEventListener('click', () => actions.renderImage())
 
-for (const tab of document.querySelectorAll('.tabs button')) tab.addEventListener('click', () => showTab(tab.dataset.tab))
+// Narrow screens: the outliner moves into a Scene tab, and on phones the
+// side panel becomes a bottom sheet that opens from its tabs.
+const narrow = matchMedia('(max-width: 1100px)')
+const phone = matchMedia('(max-width: 720px)')
+function placeOutliner() {
+  const outliner = document.querySelector('.outliner')
+  if (narrow.matches) $('scene-panel').append(outliner)
+  else {
+    $('app').insertBefore(outliner, $('viewport'))
+    if (app.tab === 'scene') showTab('properties')
+  }
+  if (!phone.matches) $('app').classList.remove('sheet-open')
+}
+narrow.addEventListener('change', placeOutliner)
+phone.addEventListener('change', placeOutliner)
+placeOutliner()
+function setSheet(open) {
+  $('app').classList.toggle('sheet-open', open)
+  $('sheet-toggle').setAttribute('aria-expanded', String(open))
+}
+$('sheet-toggle').addEventListener('click', () => setSheet(!$('app').classList.contains('sheet-open')))
+for (const tab of document.querySelectorAll('.tabs [data-tab]'))
+  tab.addEventListener('click', () => {
+    if (phone.matches) setSheet(!(app.tab === tab.dataset.tab && $('app').classList.contains('sheet-open')))
+    showTab(tab.dataset.tab)
+  })
 function showTab(name) {
-  for (const t of document.querySelectorAll('.tabs button')) t.classList.toggle('active', t.dataset.tab === name)
+  for (const t of document.querySelectorAll('.tabs [data-tab]')) t.classList.toggle('active', t.dataset.tab === name)
   for (const p of document.querySelectorAll('.tab-panel')) p.classList.toggle('active', p.dataset.panel === name)
   app.tab = name
   if (name === 'history') return historyPanel.load()
@@ -904,7 +933,7 @@ const BRUSHES = [
 function renderModeBar() {
   const edit = app.mode === 'edit'
   const mode = (m, label, title) =>
-    `<button data-mode="${m}" class="${app.mode === m ? 'on' : ''}" ${m !== 'object' && (app.selected == null || objectById(app.selected)?.camera || objectById(app.selected)?.light) ? 'disabled' : ''} title="${title}">${icon(m)}${label}</button>`
+    `<button data-mode="${m}" class="${app.mode === m ? 'on' : ''}" ${m !== 'object' && (app.selected == null || objectById(app.selected)?.camera || objectById(app.selected)?.light) ? 'disabled' : ''} title="${title}">${icon(m)}<span>${label}</span></button>`
   $('mode-bar').innerHTML =
     `<div class="mode-group">${mode('object', 'Object', 'Object mode')}${mode('edit', 'Edit', 'Edit mode (Tab)')}${mode('sculpt', 'Sculpt', 'Sculpt mode')}</div>` +
     (edit
@@ -1067,7 +1096,7 @@ function renderProperties(o) {
   if (o && el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && renderedKey.startsWith(`[${o.id},`)) return
   renderedKey = key
   if (!o) {
-    el.innerHTML = `<div class="empty-props">${icon('cursor')}<p>Select an object in the viewport or outliner.</p><p class="muted">Alt+click selects a single face for extrusion.</p></div>
+    el.innerHTML = `<div class="empty-props">${icon('cursor')}<p>Select an object in the viewport or outliner.</p><p class="muted">${FACE_PICK} selects a single face for extrusion.</p></div>
       <div class="card"><div class="card-title">Build an assembly <span class="muted small">build · place · arrange</span></div>
       <div class="brushes">${TEMPLATES.map(([t, label]) => `<button class="chip" data-build="${t}">+ ${label}</button>`).join('')}</div></div>
       ${worldCard()}`
@@ -1176,7 +1205,7 @@ function renderProperties(o) {
     </div>
     <div class="card">
       <div class="card-title">Mesh</div>
-      <div class="face-info ${selectionText() ? 'on' : ''}">${selectionText() || (app.mode === 'edit' ? `Click ${app.selectMode === 'edge' ? 'an edge' : `a ${app.selectMode}`} · Shift+click to add` : 'Alt+click a face, or press Tab to edit')}</div>
+      <div class="face-info ${selectionText() ? 'on' : ''}">${selectionText() || (app.mode === 'edit' ? `${TOUCH ? 'Tap' : 'Click'} ${app.selectMode === 'edge' ? 'an edge' : `a ${app.selectMode}`} · ${TOUCH ? 'Long-press' : 'Shift+click'} to add` : `${FACE_PICK} a face, or ${TOUCH ? 'tap Edit' : 'press Tab'} to edit`)}</div>
       <div class="row">
         <label class="inline">Distance <input type="text" inputmode="decimal" id="p-dist" value="${app.extrudeDistance}"></label>
         <button class="small-btn" data-action="extrude" ${targetFaces().length ? '' : 'disabled'}>${icon('extrude')}Extrude</button>
