@@ -4,7 +4,8 @@
 // Touches go through the Chrome DevTools Protocol, so several fingers can be
 // down at once, as they are for a pinch.
 
-const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
+// Device pixel ratio 1 keeps software rendering on CI light, so input stays prompt.
+const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true }
 
 export async function checkMobile(browser, base, check) {
   const context = await browser.newContext(PHONE)
@@ -64,13 +65,20 @@ export async function checkMobile(browser, base, check) {
     await page.tap('[data-action=extrude]')
     await page.waitForFunction(() => /10 faces/.test(document.querySelector('#status-mesh').textContent))
     check((await faces()) === 10, 'phone: Extrude acts on the long-pressed face')
-    // A quick tap selects the object, not a face.
+    // A quick tap selects the object, not a face. Both touches are sent
+    // together: awaiting each round trip on a loaded machine can stretch the
+    // tap past the long-press delay. The face from above is still picked.
     await page.tap('[data-action=undo]')
     await page.waitForFunction(() => /6 faces/.test(document.querySelector('#status-mesh').textContent))
-    await touch('touchStart', [[fx, fy]])
-    await touch('touchEnd', [])
+    await page.evaluate(() => {
+      const log = (window.__taps = [])
+      for (const t of ['pointerdown', 'pointerup']) document.querySelector('.viewport canvas').addEventListener(t, (e) => log.push(`${t} at ${Math.round(e.timeStamp)} handled ${Math.round(performance.now())}`))
+    })
+    await Promise.all([touch('touchStart', [[fx, fy]]), touch('touchEnd', [])])
+    await page.waitForFunction(() => window.__taps.length === 2)
     await page.waitForTimeout(600)
-    check((await page.evaluate(() => window.__tatara.selection())).face == null, 'phone: a short tap selects the object without picking a face')
+    const tapped = await page.evaluate(() => ({ selection: window.__tatara.selection(), taps: window.__taps }))
+    check(tapped.selection.face == null, `phone: a short tap selects the object without picking a face${tapped.selection.face == null ? '' : ` (${tapped.taps.join(', ')})`}`)
 
     // -- sculpt, pinch and orbit ------------------------------------------------
     await page.tap('[data-action=delete]')
