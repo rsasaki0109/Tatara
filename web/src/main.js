@@ -2116,6 +2116,11 @@ async function refreshStorage() {
   }
 }
 
+// The browser-only build works offline and installs to a home screen; the
+// service worker keeps a copy of the page and the Rust core.
+if (browserOnly && !capture && import.meta.env.PROD && 'serviceWorker' in navigator)
+  addEventListener('load', () => navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {}))
+
 const status = { done: false, error: null, started: false }
 const ready = (async () => {
   if (browserOnly) {
@@ -2179,6 +2184,12 @@ window.__tatara = {
   rigPose: (id) => viewport.rigPose(viewport.nodes.get(id).data),
   rigTip: (id) => { const node=viewport.nodes.get(id); const segments=boneSegments(viewport.rigPose(node.data),viewport.displayFrame()); node.group.updateMatrixWorld(true); return segments.at(-1)[1].applyMatrix4(node.group.matrixWorld).toArray() },
   camera: () => viewport.getOrbit(),
+  // Where a world point lands on screen, in client pixels.
+  project: (p) => {
+    const v = new THREE.Vector3(...p).project(viewport.camera)
+    const r = viewport.renderer.domElement.getBoundingClientRect()
+    return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height]
+  },
   refresh: (animate = false) => refresh(animate),
   meta: (id) => {
     const s = SCENARIOS[id]
