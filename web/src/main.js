@@ -20,6 +20,7 @@ import { icon } from './icons.js'
 import { installWasmBackend } from './backend.js'
 import { propertiesFor, isAnimated, keyFrames, track as trackOf } from './anim.js'
 import { boneRotations, boneTrack, boneSegments } from './rig.js'
+import { MAX_LINK, shareLink, sharedProject } from './share.js'
 
 const params = new URLSearchParams(location.search)
 const capture = params.has('capture')
@@ -696,6 +697,32 @@ const actions = {
   open() {
     $('open-input').click()
   },
+  /** Copy a link that holds the whole project; nothing is uploaded. */
+  async share() {
+    let url
+    try {
+      url = await shareLink(await api.project())
+    } catch (err) {
+      return toast(`Could not make a link: ${err.message}`, 'error')
+    }
+    if (url.length > MAX_LINK) return toast('This scene is too large for a link. Use Save and share the file instead.', 'error')
+    const size = url.length < 1024 ? `${url.length} characters` : `${Math.round(url.length / 1024)} KB`
+    if (TOUCH && navigator.share) {
+      try {
+        await navigator.share({ title: 'Tatara scene', url })
+        return
+      } catch (err) {
+        if (err?.name === 'AbortError') return
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      toast(`Link copied (${size}). The scene travels inside the link.`)
+    } catch {
+      prompt('Copy this link to share the scene:', url)
+    }
+    return url
+  },
   exportObj() {
     download('/api/export/obj', 'scene.obj')
   },
@@ -850,7 +877,8 @@ $('edit-group').innerHTML =
 $('history-group').innerHTML =
   button('undo', '', 'Undo (Ctrl+Z)', 'icon-only') + button('redo', '', 'Redo (Ctrl+Shift+Z)', 'icon-only')
 $('file-group').innerHTML =
-  button('open', 'Open', 'Open a .tatara.json scene, or import .glb / .gltf') + button('save', 'Save', 'Save (Ctrl+S)') + button('exportGlb', 'GLB', 'Export glTF (.glb)') + button('exportMotion', 'Motion GLB', 'Bake solved IK and constraints over the playback range (max 240 samples)') + button('exportObj', 'OBJ', 'Export OBJ')
+  button('open', 'Open', 'Open a .tatara.json scene, or import .glb / .gltf') + button('save', 'Save', 'Save (Ctrl+S)') +
+  (browserOnly ? button('share', 'Share', 'Copy a link that opens this scene (nothing is uploaded)') : '') + button('exportGlb', 'GLB', 'Export glTF (.glb)') + button('exportMotion', 'Motion GLB', 'Bake solved IK and constraints over the playback range (max 240 samples)') + button('exportObj', 'OBJ', 'Export OBJ')
 $('wire-btn').innerHTML = icon('wire')
 $('frame-btn').innerHTML = icon('frame')
 $('shading-btn').innerHTML = icon('render')
@@ -2121,6 +2149,37 @@ async function refreshStorage() {
 if (browserOnly && !capture && import.meta.env.PROD && 'serviceWorker' in navigator)
   addEventListener('load', () => navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {}))
 
+/** Open the scene in a `#scene=` link (see share.js) as one undoable step. */
+async function openSharedLink() {
+  const hash = location.hash
+  let project
+  try {
+    project = await sharedProject(hash)
+  } catch (err) {
+    toast(`Could not open the shared link: ${err.message}`, 'error')
+  }
+  // The scene now lives in the page; edits should not look like the link.
+  if (hash.startsWith('#scene=')) window.history.replaceState(null, '', location.pathname + location.search)
+  if (!project) return false
+  try {
+    await track(async () => {
+      await api.putProject(project, app.scene.revision)
+      select(null)
+      await refresh(false)
+      log('UI', 'open shared link')
+    })
+    toast('Opened a shared scene. Undo returns to the previous one.')
+    return true
+  } catch (err) {
+    toast(`Could not open the shared link: ${err.message}`, 'error')
+    return false
+  }
+}
+if (browserOnly && !capture)
+  addEventListener('hashchange', () => {
+    if (location.hash.startsWith('#scene=')) ready.then(openSharedLink).then((opened) => opened && viewport.frameAll())
+  })
+
 const status = { done: false, error: null, started: false }
 const ready = (async () => {
   if (browserOnly) {
@@ -2132,6 +2191,7 @@ const ready = (async () => {
     }
   }
   await refresh(false)
+  if (browserOnly && !capture) await openSharedLink()
   await refreshStorage()
   setFrame(app.scene.animation?.start ?? 1)
   if (app.scene.objects.length) viewport.frameAll(0)
