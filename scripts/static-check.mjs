@@ -11,6 +11,7 @@ import { checkSolidify } from './solidify-check.mjs'
 
 import { checkCoreCache } from './core-cache-check.mjs'
 import { checkMobile, checkInstallable } from './mobile-check.mjs'
+import { checkShare } from './share-check.mjs'
 import { checkRecovery } from './recovery-check.mjs'
 import { checkProjects } from './project-check.mjs'
 import { checkBezier } from './bezier-check.mjs'
@@ -325,6 +326,7 @@ try {
   await checkCoreCache(browser,path.join(root,'web/dist-static/tatara.wasm'),check)
   await checkMobile(browser,base,check)
   await checkInstallable(browser,base,check)
+  await checkShare(browser,base,check)
   check(apiHits === 0, `no request reached a server API (${apiHits})`)
   check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join('; ')}` : ''}`)
 } finally {
